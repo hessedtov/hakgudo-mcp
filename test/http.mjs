@@ -17,7 +17,10 @@ const tail = (r) => r.content.at(-1).text;
 
 const info = await fetch(base).then((r) => r.text());
 assert.match(info, /2027-03-31/);
-console.log('✔ 안내 페이지');
+const addLink = new URL(info.match(/href="(https:\/\/claude\.ai[^"]+)"/)[1].replace(/&amp;/g, '&'));
+assert.equal(addLink.searchParams.get('connectorName'), '경기도통학구역');
+assert.equal(addLink.searchParams.get('connectorUrl'), new URL('/mcp', base).href);
+console.log('✔ 안내 페이지 + 커넥터 추가 링크');
 
 const pub = await connect('/mcp');
 const pubTools = (await pub.listTools()).tools;

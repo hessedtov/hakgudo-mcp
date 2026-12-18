@@ -144,6 +144,69 @@ function distanceToBoundaryM(polys, lon, lat) {
   return best;
 }
 
+// 선 단순화(Douglas-Peucker). 허용 오차는 m 단위.
+function simplifyLine(pts, tolM) {
+  const ky = 110574, kx = 111320 * Math.cos((pts[0][1] * Math.PI) / 180);
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [s, e] = stack.pop();
+    const dx = (pts[e][0] - pts[s][0]) * kx, dy = (pts[e][1] - pts[s][1]) * ky, len = dx * dx + dy * dy;
+    let best = tolM, at = -1;
+    for (let i = s + 1; i < e; i++) {
+      const px = (pts[i][0] - pts[s][0]) * kx, py = (pts[i][1] - pts[s][1]) * ky;
+      const t = len ? Math.max(0, Math.min(1, (px * dx + py * dy) / len)) : 0;
+      const d = Math.hypot(px - t * dx, py - t * dy);
+      if (d > best) { best = d; at = i; }
+    }
+    if (at > 0) { keep[at] = 1; stack.push([s, at], [at, e]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+// 닫힌 고리는 시작점에서 가장 먼 점에서 둘로 나눠 단순화한다. 면이 사라질 정도면 원래 고리를 둔다.
+function simplifyRing(ring, tolM) {
+  let far = 0, best = -1;
+  ring.forEach(([x, y], i) => {
+    const d = (x - ring[0][0]) ** 2 + (y - ring[0][1]) ** 2;
+    if (d > best) { best = d; far = i; }
+  });
+  if (far === 0) return ring;
+  const out = [...simplifyLine(ring.slice(0, far + 1), tolM), ...simplifyLine(ring.slice(far), tolM).slice(1)];
+  return out.length >= 4 ? out : ring;
+}
+
+const countPoints = (list) => list.reduce((n, polys) => n + polys.flat().reduce((m, r) => m + r.length, 0), 0);
+
+/** 구역들의 경계를 GeoJSON으로 만든다. 점이 maxPoints를 넘으면 들어갈 때까지 더 단순화한다. */
+export function zonesToGeoJSON(zones, { maxPoints = 600 } = {}) {
+  const original = zones.map((z) => z.polys);
+  const originalPoints = countPoints(original);
+  let shapes = original, points = originalPoints, toleranceM = 0;
+  for (const tol of [3, 5, 8, 12, 20, 30, 50]) {
+    if (points <= maxPoints) break;
+    shapes = original.map((polys) => polys.map((p) => p.map((r) => simplifyRing(r, tol))));
+    points = countPoints(shapes);
+    toleranceM = tol;
+  }
+  const geojson = {
+    type: 'FeatureCollection',
+    features: zones.map((z, i) => ({
+      type: 'Feature',
+      properties: {
+        구역ID: z.p.HAKGUDO_ID,
+        구역명: z.p.HAKGUDO_NM,
+        구분: GB_LABEL[String(z.p.HAKGUDO_GB)],
+        학교: z.schools,
+      },
+      geometry: { type: 'MultiPolygon', coordinates: shapes[i] },
+    })),
+  };
+  const b = bboxOf(zones.flatMap((z) => z.polys));
+  return { geojson, points, originalPoints, toleranceM, bounds: { 서: b[0], 남: b[1], 동: b[2], 북: b[3] } };
+}
+
 // ---------- 색인 ----------
 export class ZoneIndex {
   constructor(geojson) {

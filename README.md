@@ -31,6 +31,7 @@
 | `find_school_zone` | `latitude`+`longitude`, 또는 `address`(주소 검색이 켜진 경우) | 그 위치의 통학구역·공동통학구역 전부. 경계 30m 안이면 경계주의와 가까운 구역 |
 | `list_zones` | `education_office` 또는 `school`, `zone_type`, `limit` | 구역 목록. 둘 다 비우면 교육지원청별 구역 수 |
 | `zone_info` | `school` | 학교별 구역 ID, 생성·갱신·기준일, 공동통학구역 포함 여부와 함께 묶인 학교 |
+| `zone_geometry` | `school` 또는 `zone_id`, `education_office`, `zone_type`, `max_points` | 지도용 구역 경계(GeoJSON, WGS84). 학교명이면 공동통학구역도 함께 |
 
 알아 둘 점:
 - 이 데이터에서 공동통학구역은 단독 통학구역과 **겹치지 않는 별도 구역**입니다(384곳 전수 확인). 한 위치는 보통 한 구역에만 들어갑니다.
@@ -38,14 +39,16 @@
 - 학교명은 `정현초`, `정현초등학교`, `정현` 어느 쪽으로 써도 됩니다. 이름이 같은 학교(상원초 등 7곳)는 교육지원청별로 모두 줍니다.
 - 주소 → 좌표는 브이월드 지오코더를 씁니다. 도로명을 먼저 찾고, `…동 870`처럼 지번 꼴이면 지번을 먼저 찾습니다. 응답의 `정제주소`가 입력과 같은지 확인하세요(없는 번지는 근처 번지로 맞춰질 수 있음).
 
+- `zone_geometry`는 경계점이 `max_points`(기본 600)를 넘으면 경계를 더 단순화하고, 그 오차를 `추가_단순화`에 적습니다. 지도 표시용이므로 위치 판정은 `find_school_zone`으로 하세요.
+
 ## 원격 서버 (Cloudflare Workers)
 
 | 주소 | 쓸 수 있는 기능 |
 |---|---|
-| `https://hakgudo-mcp.hessedtov.workers.dev/mcp` | 좌표 판정·목록·학교별 정보 (누구나) |
+| `https://hakgudo-mcp.hessedtov.workers.dev/mcp` | 좌표 판정·목록·학교별 정보·구역 경계 (누구나) |
 | `https://hakgudo-mcp.hessedtov.workers.dev/mcp/<비밀토큰>` | 위 기능 + **주소 검색** (관리자가 알려 준 사람만) |
 
-Claude에서 쓰기: 설정 → 커넥터 → 사용자 지정 커넥터 추가 → 위 주소 입력.
+Claude에서 쓰기: **[경기도통학구역 커넥터 추가](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=%EA%B2%BD%EA%B8%B0%EB%8F%84%ED%86%B5%ED%95%99%EA%B5%AC%EC%97%AD&connectorUrl=https%3A%2F%2Fhakgudo-mcp.hessedtov.workers.dev%2Fmcp)** 링크를 누르면 이름과 주소가 채워진 추가 창이 열립니다. 직접 넣으려면 설정 → 커넥터 → 사용자 지정 커넥터 추가 → 위 주소 입력, 이름은 `경기도통학구역`.
 
 Workers의 주소 검색은 **카카오 로컬 API**를 씁니다. 카카오는 실제로 있는 번지만 찾으므로 번지를 정확히(예: `진안동 870-1`) 넣어야 합니다. 주소로 못 찾으면 장소 이름(아파트·역·건물)으로 한 번 더 찾고, 응답에 "장소 이름 검색"이라고 표시합니다. 장소 이름으로 찾은 위치는 단지의 대표 지점이라, 큰 단지는 동마다 통학구역이 다를 수 있습니다.
  브이월드는 해외·클라우드 IP에서 오는 요청을 받지 않아 Workers에서 쓸 수 없습니다(로컬 서버는 브이월드·카카오 둘 다 가능, `KAKAO_REST_KEY`가 있으면 카카오 우선).
@@ -96,14 +99,14 @@ npm test
 node test/http.mjs http://127.0.0.1:8787 <토큰>
 ```
 
-`npm test`는 실제 stdio 서버로 세 도구를 부르고, 가짜 브이월드 응답으로 주소 경로를 확인합니다. `test/http.mjs`는 Workers(로컬 `npm run dev` 또는 배포본)를 확인합니다.
+`npm test`는 실제 stdio 서버로 네 도구를 부르고, 가짜 브이월드 응답으로 주소 경로를 확인합니다. `test/http.mjs`는 Workers(로컬 `npm run dev` 또는 배포본)를 확인합니다.
 
 ## 파일
 
 - `scripts/prepare-data.mjs`: zip → GeoJSON 데이터 준비
 - `src/zones.mjs`: 이름 해석, 점-구역 판정, 검색, 안내·주의 문구
 - `src/geocode.mjs`: 브이월드 지오코더(fetch만 사용)
-- `src/tools.mjs`: MCP 도구 3개(stdio·Workers 공용)
+- `src/tools.mjs`: MCP 도구 4개(stdio·Workers 공용)
 - `src/server.mjs`: stdio 진입점 / `src/worker.mjs`: Workers 진입점
 - `docs/cloudflare-workers.md`: Workers 검토 기록
 

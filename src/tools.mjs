@@ -1,20 +1,22 @@
 // MCP 도구 정의. stdio 서버와 (나중의) Cloudflare Workers 서버가 같이 쓴다.
 import { z } from 'zod';
-import { NOTICE, cautions, inGyeonggi } from './zones.mjs';
+import { NOTICE, cautions, inGyeonggi, zonesToGeoJSON } from './zones.mjs';
 import { geocodeVworld, geocodeKakao } from './geocode.mjs';
 
 const GB = { 통학구역: '0', 공동통학구역: '1' };
 
-export const SERVER_INFO = { name: 'gyeonggi-hakgudo', version: '0.2.0' };
+export const SERVER_INFO = { name: 'gyeonggi-hakgudo', version: '0.3.0' };
 export const SERVER_INSTRUCTIONS =
-  '경기도 초등학교 통학구역 판정 전용 서버다. 위치→통학구역(find_school_zone), 목록(list_zones), 학교별 구역 정보(zone_info)를 준다. ' +
+  '경기도 초등학교 통학구역 판정 전용 서버다. 위치→통학구역(find_school_zone), 목록(list_zones), 학교별 구역 정보(zone_info), 지도용 구역 경계(zone_geometry)를 준다. ' +
+  '통학구역을 지도로 보여 달라고 하면 zone_geometry의 GeoJSON으로 지도를 그린다. ' +
   '학생 수·학급 수 등 학교 현황은 학교알리미 쪽 도구를 쓴다. ' +
   '응답 끝의 ※ 기준일·주의 문구(다음 학년도 통학구역은 다음 갱신 자료부터 반영된다는 점 포함)를 답변에 빠짐없이 함께 전한다.';
 
-function reply(obj, { isError = false } = {}) {
+function reply(obj, { isError = false, extra = [] } = {}) {
   return {
     content: [
       { type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2) },
+      ...extra.map((text) => ({ type: 'text', text })),
       { type: 'text', text: [`※ ${NOTICE}`, ...cautions().map((c) => `※ ${c}`)].join('\n') },
     ],
     ...(isError ? { isError: true } : {}),
@@ -201,6 +203,61 @@ export function registerTools(server, ctx) {
         }
       }
       return reply({ 검색어: school, 찾은_학교: matched, 결과 });
+    },
+  );
+
+  server.registerTool(
+    'zone_geometry',
+    {
+      title: '통학구역 경계 (지도용)',
+      description:
+        '학교명이나 구역ID로 통학구역 경계를 GeoJSON(WGS84, [경도, 위도])으로 준다. 지도를 그릴 때 쓴다. ' +
+        '응답의 첫 부분은 설명, 두 번째 부분은 GeoJSON FeatureCollection이다. 학교명을 넣으면 그 학교의 공동통학구역도 함께 준다. ' +
+        '어느 위치가 구역 안인지는 이 경계로 어림하지 말고 find_school_zone으로 판정한다.',
+      inputSchema: {
+        school: z.string().min(1).optional().describe('학교명, 예: 정현초 / 정현초등학교'),
+        zone_id: z.string().min(1).optional().describe('구역ID, 예: Z000102294 (list_zones·zone_info에서 확인). 있으면 school보다 먼저 쓴다'),
+        education_office: z.string().optional().describe('이름이 같은 학교가 여러 곳일 때 교육지원청으로 좁히기, 예: 화성오산'),
+        zone_type: z.enum(['전체', '통학구역', '공동통학구역']).default('전체').describe('구역 구분'),
+        max_points: z.number().int().min(100).max(5000).default(600).describe('경계점 수 목표 상한. 넘으면 경계를 더 단순화한다. 자세한 경계가 필요하면 늘린다'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ school, zone_id, education_office, zone_type = '전체', max_points = 600 }) => {
+      let zones;
+      if (zone_id) {
+        zones = index.zones.filter((z) => z.p.HAKGUDO_ID === zone_id.trim().toUpperCase());
+        if (!zones.length) return fail(`구역ID '${zone_id}'을(를) 찾지 못했습니다.`);
+      } else if (school) {
+        const r = index.zonesForSchool(school);
+        if (!r.matched.length) return fail(`'${school}'이(가) 들어간 통학구역을 찾지 못했습니다. 학교명을 확인하세요(예: 정현초).`);
+        if (r.matched.length > 5) return reply({ 설명: `'${school}'에 맞는 학교가 ${r.matched.length}곳입니다. 더 정확히 써 주세요.`, 후보: r.matched.slice(0, 50) });
+        zones = r.zones;
+      } else {
+        return fail('school(학교명)이나 zone_id(구역ID) 중 하나를 넣어 주세요.');
+      }
+      if (education_office) {
+        const offices = new Set(index.matchOffice(education_office));
+        if (!offices.size) return fail(`'${education_office}'에 맞는 교육지원청이 없습니다. 가능한 값: ${index.offices.join(', ')}`);
+        zones = zones.filter((z) => offices.has(z.p.EDU_NM));
+      }
+      if (zone_type !== '전체') zones = zones.filter((z) => String(z.p.HAKGUDO_GB) === GB[zone_type]);
+      if (!zones.length) return fail('조건에 맞는 구역이 없습니다. education_office나 zone_type을 바꿔 보세요.');
+
+      const g = zonesToGeoJSON(zones, { maxPoints: max_points });
+      const offices = [...new Set(zones.map((z) => z.p.EDU_NM))];
+      const meta = {
+        구역: zones.map((z) => index.describe(z)),
+        범위: g.bounds,
+        경계점수: g.points,
+        ...(g.toleranceM
+          ? { 추가_단순화: `원래 ${g.originalPoints}점을 약 ${g.toleranceM}m 오차로 줄였습니다. 이웃 구역과 경계가 조금 어긋나 보일 수 있습니다. 더 자세히 보려면 max_points를 늘리세요.` }
+          : {}),
+        ...(g.points > max_points ? { 참고: 'max_points까지 줄이지 못해 가장 단순한 경계를 줍니다.' } : {}),
+        ...(offices.length > 1 ? { 주의: `교육지원청 ${offices.length}곳의 구역이 섞여 있습니다. 이름만 같은 다른 학교일 수 있으니 education_office로 좁히세요.` } : {}),
+        경계주의: '원본 경계를 2m 단위로 단순화한 참고용 경계입니다. 지도에도 기준일과 출처(한국교육시설안전원, 공공데이터포털)를 적으세요.',
+      };
+      return reply(meta, { extra: [JSON.stringify(g.geojson)] });
     },
   );
 }
