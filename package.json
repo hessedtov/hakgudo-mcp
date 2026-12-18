@@ -1,0 +1,31 @@
+{
+  "name": "hakgudo-mcp",
+  "version": "0.2.0",
+  "description": "경기도 초등학교 통학구역 MCP 서버",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/smoke.mjs",
+    "start": "node src/server.mjs",
+    "prepare-data": "node scripts/prepare-data.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test:http": "node test/http.mjs"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "adm-zip": "^0.6.1",
+    "proj4": "^2.23.0",
+    "shapefile": "^0.6.6",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

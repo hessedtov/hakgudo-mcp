@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hakgudo-mcp",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // GeoJSON을 문자열로 묶어 넣는다
+  "rules": [{ "type": "Text", "globs": ["**/*.geojson"], "fallthrough": false }],
+  // 요청 내용(주소)을 남기지 않도록 로그 수집은 끈다
+  "observability": { "enabled": false }
+}
