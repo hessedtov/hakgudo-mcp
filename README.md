@@ -5,7 +5,7 @@
 
 - 출처: 공공데이터포털 「한국교육시설안전원_초등학교통학구역」 (https://www.data.go.kr/data/15159265/fileData.do)
 - 기준일 **2026-09-20**, 반기 갱신(3월·9월). 다음 등록 예정 **2027-03-31**
-- 원격 주소(Cloudflare Workers): `https://hakgudo-mcp.g2bs2b.workers.dev/mcp` — 아래 [원격 서버](#원격-서버-cloudflare-workers) 참고
+- 원격 주소(Cloudflare Workers): `https://hakgudo-mcp.hessedtov.workers.dev/mcp` — 아래 [원격 서버](#원격-서버-cloudflare-workers) 참고
 
 ## ⚠️ 주의사항 (꼭 읽어 주세요)
 
@@ -42,8 +42,8 @@
 
 | 주소 | 쓸 수 있는 기능 |
 |---|---|
-| `https://hakgudo-mcp.g2bs2b.workers.dev/mcp` | 좌표 판정·목록·학교별 정보 (누구나) |
-| `https://hakgudo-mcp.g2bs2b.workers.dev/mcp/<비밀토큰>` | 위 기능 + **주소 검색** (관리자가 알려 준 사람만) |
+| `https://hakgudo-mcp.hessedtov.workers.dev/mcp` | 좌표 판정·목록·학교별 정보 (누구나) |
+| `https://hakgudo-mcp.hessedtov.workers.dev/mcp/<비밀토큰>` | 위 기능 + **주소 검색** (관리자가 알려 준 사람만) |
 
 Claude에서 쓰기: 설정 → 커넥터 → 사용자 지정 커넥터 추가 → 위 주소 입력.
 
@@ -61,7 +61,7 @@ npm run deploy
 ```
 
 `ADDRESS_TOKEN`은 추측하기 어려운 긴 무작위 문자열로 정합니다. 키·토큰은 저장소에 넣지 않습니다(로컬 시험용 `.dev.vars`는 `.gitignore`에 있음).
-배포한 뒤 `node test/http.mjs https://hakgudo-mcp.g2bs2b.workers.dev <토큰>`으로 확인합니다.
+배포한 뒤 `node test/http.mjs https://hakgudo-mcp.hessedtov.workers.dev <토큰>`으로 확인합니다.
 
 ## 로컬 서버 (Claude 데스크톱, stdio)
 

@@ -1,6 +1,6 @@
 # Cloudflare Workers 배포 기록
 
-- 배포: 2026-12-18, `https://hakgudo-mcp.g2bs2b.workers.dev`
+- 배포: 2026-12-18, `https://hakgudo-mcp.hessedtov.workers.dev`
 - 진입점: `src/worker.mjs` (Streamable HTTP, 무상태, JSON 응답)
 - 판정 로직·도구 정의는 로컬 서버와 같은 파일(`zones.mjs`, `tools.mjs`)을 씀
 
