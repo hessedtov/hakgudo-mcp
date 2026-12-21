@@ -10,6 +10,9 @@ export const DATA_INFO = {
   nextSchoolYear: '2027학년도',
 };
 
+// 공식 학구도 조회 서비스 (2026-12-21 접속 확인, 제목 '학구도안내서비스')
+export const OFFICIAL_SERVICE_URL = 'https://schoolzone.emac.kr';
+
 /** 응답마다 붙는 주의사항. 날짜에 따라 문구가 바뀐다. */
 export function cautions(now = new Date()) {
   const today = now.toISOString().slice(0, 10);
@@ -25,6 +28,7 @@ export function cautions(now = new Date()) {
     );
   }
   list.push('통학구역 판정은 참고용이며 실제 학교 배정 결정이 아닙니다.');
+  list.push(`주소 한 곳의 통학구역을 지도로 확인하려면 공식 학구도안내서비스(${OFFICIAL_SERVICE_URL})를 함께 보세요.`);
   return list;
 }
 
