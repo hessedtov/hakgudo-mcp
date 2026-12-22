@@ -28,6 +28,9 @@ function infoPage(url) {
   const addLink = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(CONNECTOR_NAME)}&connectorUrl=${encodeURIComponent(mcpUrl)}`;
   const body = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>경기도 초등학교 통학구역 MCP 서버</title>
+<link rel="icon" href="https://askers.kr/favicon.ico" sizes="32x32">
+<link rel="icon" href="https://askers.kr/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="https://askers.kr/apple-touch-icon.png">
 <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}</style></head>
 <body><h1>경기도 초등학교 통학구역 MCP 서버</h1>
 <p><a href="${esc(addLink)}"><strong>Claude에 ${CONNECTOR_NAME} 추가하기</strong></a><br>누르면 이름과 주소가 채워진 추가 창이 열립니다.</p>
